@@ -1,0 +1,33 @@
+name: application
+description: "시니어 맞춤형 한글 타일 게임"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # 1. 로컬 SQLite DB 조회를 위한 라이브러리
+  sqflite: ^2.3.0
+  path: ^1.8.3
+  path_provider: ^2.1.1
+
+  # 2. 단어 제출 시 읽어줄 로컬 TTS 라이브러리
+  flutter_tts: ^4.2.5
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+# 3. 앱 내 내장 파일(DB) 등록
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/korean_dictionary.db
+    - assets/licenses/korean_basic_dictionary.md
