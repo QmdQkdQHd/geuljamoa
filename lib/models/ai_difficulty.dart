@@ -6,6 +6,19 @@ enum AiDifficulty {
 }
 
 extension AiDifficultyExtension on AiDifficulty {
+  /// 낼 단어가 있어도 타일만 뽑고 넘어갈 확률
+  double get passChance {
+    switch (this) {
+      case AiDifficulty.easy:
+        return 0.7;
+      case AiDifficulty.medium:
+        return 0.5;
+      case AiDifficulty.hard:
+      case AiDifficulty.veryHard:
+        return 0;
+    }
+  }
+
   String get label {
     switch (this) {
       case AiDifficulty.easy:

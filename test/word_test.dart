@@ -43,24 +43,32 @@ void main() {
   });
 
   group('AI', () {
-    test('쉬움도 단어를 낼 수 있다', () async {
+    test('쉬울수록 낼 단어가 있어도 자주 넘어간다', () async {
       WordIndex.load(['나비']);
-      bool played = false;
-      // 쉬움은 30% 확률로 넘어가므로 여러 번 시도합니다.
-      for (int i = 0; i < 50 && !played; i++) {
-        final ai = AiOpponentService(difficulty: AiDifficulty.easy)
-          ..aiHand = tiles('ㄴㅏㅂㅣㅋ');
-        final result = await ai.playTurn(
-            deckManager: TileDeckManager(), boardEngine: BoardEngine());
-        played = result.scoreGained == 20 && ai.aiHand.length == 1;
+      const expected = {
+        AiDifficulty.easy: 0.3,
+        AiDifficulty.medium: 0.5,
+        AiDifficulty.hard: 1.0,
+        AiDifficulty.veryHard: 1.0,
+      };
+      for (final MapEntry(key: difficulty, value: rate) in expected.entries) {
+        int played = 0;
+        for (int i = 0; i < 2000; i++) {
+          final ai = AiOpponentService(difficulty: difficulty)
+            ..aiHand = tiles('ㄴㅏㅂㅣㅋ');
+          final result = await ai.playTurn(
+              deckManager: TileDeckManager(), boardEngine: BoardEngine());
+          if (result.scoreGained == 20 && ai.aiHand.length == 1) played++;
+        }
+        expect(played / 2000, closeTo(rate, 0.06), reason: difficulty.label);
       }
-      expect(played, isTrue);
     });
 
     test('바닥 단어 앞에 손패를 붙여 새 단어를 만든다', () async {
       WordIndex.load(['가방', '책가방']);
       final board = BoardEngine()..setBoardGroups([tiles('ㄱㅏㅂㅏㅇ')]);
-      final ai = AiOpponentService()..aiHand = tiles('ㄱㅊㅣㅏ');
+      final ai = AiOpponentService(difficulty: AiDifficulty.hard)
+        ..aiHand = tiles('ㄱㅊㅣㅏ');
       final result =
           await ai.playTurn(deckManager: TileDeckManager(), boardEngine: board);
       expect(result.scoreGained, 45);
