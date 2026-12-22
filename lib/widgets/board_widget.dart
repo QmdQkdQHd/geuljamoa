@@ -34,6 +34,28 @@ class BoardWidget extends StatelessWidget {
       builder: (context, constraints) {
         final isCompactBoard =
             constraints.maxWidth < 600 || constraints.maxHeight < 420;
+        final isPoolCollapsed = isCompactBoard && workingPool.isEmpty;
+        // 작업대에 타일이 있으면 제목과 타일이 함께 들어갈 높이가 필요합니다.
+        final isShortBoard =
+            constraints.maxHeight < (workingPool.isEmpty ? 180 : 290);
+        final deckBadges = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildDeckBadge(
+              label: "자음",
+              count: remainingConsonants,
+              background: settings.consonantBgColor,
+              foreground: settings.consonantTextColor,
+            ),
+            const SizedBox(width: 8),
+            _buildDeckBadge(
+              label: "모음",
+              count: remainingVowels,
+              background: settings.vowelBgColor,
+              foreground: settings.vowelTextColor,
+            ),
+          ],
+        );
         double tileWidth = ((constraints.maxWidth - 48) / 8).clamp(48.0, 56.0);
         double tileHeight = tileWidth * (isCompactBoard ? 1.02 : 1.18);
 
@@ -52,24 +74,37 @@ class BoardWidget extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.grid_view_rounded,
-                            color: isHighContrast ? Colors.black : Colors.white,
-                            size: isCompactBoard ? 18 : 22,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.grid_view_rounded,
+                                color: isHighContrast
+                                    ? Colors.black
+                                    : Colors.white,
+                                size: isCompactBoard ? 18 : 22,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                "단어판",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: isCompactBoard ? 16 : 18,
+                                  color: isHighContrast
+                                      ? Colors.black
+                                      : Colors.white,
+                                ),
+                              ),
+                              if (isCompactBoard) ...[
+                                const SizedBox(width: 10),
+                                deckBadges,
+                              ],
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "단어판",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: isCompactBoard ? 16 : 18,
-                              color:
-                                  isHighContrast ? Colors.black : Colors.white,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                       if (boardGroups.isNotEmpty)
                         OutlinedButton.icon(
@@ -104,29 +139,13 @@ class BoardWidget extends StatelessWidget {
                         ),
                     ],
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: isCompactBoard ? 0 : 4,
-                      bottom: isCompactBoard ? 4 : 10,
+                  if (!isCompactBoard)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                          alignment: Alignment.centerLeft, child: deckBadges),
                     ),
-                    child: Row(
-                      children: [
-                        _buildDeckBadge(
-                          label: "자음",
-                          count: remainingConsonants,
-                          background: settings.consonantBgColor,
-                          foreground: settings.consonantTextColor,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildDeckBadge(
-                          label: "모음",
-                          count: remainingVowels,
-                          background: settings.vowelBgColor,
-                          foreground: settings.vowelTextColor,
-                        ),
-                      ],
-                    ),
-                  ),
+                  SizedBox(height: isCompactBoard ? 4 : 10),
 
                   // 바닥 단어목록 영역
                   Expanded(
@@ -277,185 +296,199 @@ class BoardWidget extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   // ✂️ 임시 작업대 영역 (해체된 타일 모음)
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: isCompactBoard ? 2 : 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isHighContrast
-                            ? Colors.white
-                            : GamePalette.surfaceAlt,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color:
-                              isHighContrast ? Colors.black : GamePalette.line,
-                          width: isHighContrast ? 2 : 1,
+                  // 폰에서 비어 있을 때는 제목 줄만, 단어판이 아주 낮으면 그것도 숨깁니다.
+                  // (flex 0은 내용만큼의 높이)
+                  if (!isShortBoard || workingPool.isNotEmpty)
+                    Expanded(
+                      flex: isPoolCollapsed ? 0 : 2,
+                      child: Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: isCompactBoard ? 2 : 8,
                         ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.inventory_2_outlined,
-                                size: isCompactBoard ? 14 : 20,
-                                color: isHighContrast
-                                    ? Colors.black
-                                    : GamePalette.felt,
-                              ),
-                              SizedBox(width: isCompactBoard ? 4 : 8),
-                              Text(
-                                "임시 작업대",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: isCompactBoard ? 12 : 15,
-                                  color: isHighContrast
-                                      ? Colors.black
-                                      : GamePalette.felt,
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: isCompactBoard ? 6 : 8,
-                                  vertical: isCompactBoard ? 1 : 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isHighContrast
-                                      ? Colors.white
-                                      : GamePalette.playerTurn,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
+                        decoration: BoxDecoration(
+                          color: isHighContrast
+                              ? Colors.white
+                              : GamePalette.surfaceAlt,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isHighContrast
+                                ? Colors.black
+                                : GamePalette.line,
+                            width: isHighContrast ? 2 : 1,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 자리가 모자라면 제목보다 타일을 먼저 보여줍니다.
+                            if (!isShortBoard)
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: isCompactBoard ? 14 : 20,
                                     color: isHighContrast
                                         ? Colors.black
-                                        : GamePalette.line,
+                                        : GamePalette.felt,
                                   ),
-                                ),
-                                child: Text(
-                                  "${workingPool.length}개",
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: GamePalette.ink,
+                                  SizedBox(width: isCompactBoard ? 4 : 8),
+                                  Text(
+                                    "임시 작업대",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: isCompactBoard ? 12 : 15,
+                                      color: isHighContrast
+                                          ? Colors.black
+                                          : GamePalette.felt,
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: isCompactBoard ? 0 : 6),
-                          Expanded(
-                            child: workingPool.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      "작업대가 비어 있어요",
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
+                                  const Spacer(),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isCompactBoard ? 6 : 8,
+                                      vertical: isCompactBoard ? 1 : 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isHighContrast
+                                          ? Colors.white
+                                          : GamePalette.playerTurn,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
                                         color: isHighContrast
                                             ? Colors.black
-                                            : GamePalette.muted,
-                                        fontSize: isCompactBoard ? 12 : 13,
+                                            : GamePalette.line,
                                       ),
                                     ),
-                                  )
-                                : SingleChildScrollView(
-                                    child: Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: workingPool.map((tile) {
-                                        bool isSelected =
-                                            selectedTilesOrder.contains(tile);
-                                        int selectIndex =
-                                            selectedTilesOrder.indexOf(tile);
+                                    child: Text(
+                                      "${workingPool.length}개",
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: GamePalette.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            SizedBox(height: isCompactBoard ? 0 : 6),
+                            if (!isPoolCollapsed)
+                              Expanded(
+                                child: workingPool.isEmpty
+                                    ? Center(
+                                        child: Text(
+                                          "작업대가 비어 있어요",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: isHighContrast
+                                                ? Colors.black
+                                                : GamePalette.muted,
+                                            fontSize: isCompactBoard ? 12 : 13,
+                                          ),
+                                        ),
+                                      )
+                                    : SingleChildScrollView(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: workingPool.map((tile) {
+                                            bool isSelected = selectedTilesOrder
+                                                .contains(tile);
+                                            int selectIndex = selectedTilesOrder
+                                                .indexOf(tile);
 
-                                        return GestureDetector(
-                                          onTap: () =>
-                                              onTogglePoolTileSelection(tile),
-                                          child: Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              AnimatedContainer(
-                                                duration: const Duration(
-                                                    milliseconds: 140),
-                                                width: tileWidth,
-                                                height: tileHeight,
-                                                decoration: BoxDecoration(
-                                                  color: tile.type ==
-                                                          TileType.consonant
-                                                      ? settings
-                                                          .consonantBgColor
-                                                      : settings.vowelBgColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  border:
-                                                      settings.getTileBorder(
-                                                          isSelected),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                        alpha: isSelected
-                                                            ? 0.18
-                                                            : 0.12,
-                                                      ),
-                                                      blurRadius:
-                                                          isSelected ? 5 : 3,
-                                                      offset:
-                                                          const Offset(0, 3),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: Center(
-                                                  child: Text(
-                                                    tile.letter,
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 20,
+                                            return GestureDetector(
+                                              onTap: () =>
+                                                  onTogglePoolTileSelection(
+                                                      tile),
+                                              child: Stack(
+                                                clipBehavior: Clip.none,
+                                                children: [
+                                                  AnimatedContainer(
+                                                    duration: const Duration(
+                                                        milliseconds: 140),
+                                                    width: tileWidth,
+                                                    height: tileHeight,
+                                                    decoration: BoxDecoration(
                                                       color: tile.type ==
                                                               TileType.consonant
                                                           ? settings
-                                                              .consonantTextColor
+                                                              .consonantBgColor
                                                           : settings
-                                                              .vowelTextColor,
+                                                              .vowelBgColor,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                      border: settings
+                                                          .getTileBorder(
+                                                              isSelected),
+                                                      boxShadow: [
+                                                        BoxShadow(
+                                                          color: Colors.black
+                                                              .withValues(
+                                                            alpha: isSelected
+                                                                ? 0.18
+                                                                : 0.12,
+                                                          ),
+                                                          blurRadius: isSelected
+                                                              ? 5
+                                                              : 3,
+                                                          offset: const Offset(
+                                                              0, 3),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  ),
-                                                ),
-                                              ),
-                                              if (isSelected)
-                                                Positioned(
-                                                  top: -4,
-                                                  right: -4,
-                                                  child: CircleAvatar(
-                                                    radius: 8,
-                                                    backgroundColor:
-                                                        GamePalette.accent,
-                                                    child: Text(
-                                                      "${selectIndex + 1}",
-                                                      style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 9,
+                                                    child: Center(
+                                                      child: Text(
+                                                        tile.letter,
+                                                        style: TextStyle(
                                                           fontWeight:
-                                                              FontWeight.bold),
+                                                              FontWeight.bold,
+                                                          fontSize: 20,
+                                                          color: tile.type ==
+                                                                  TileType
+                                                                      .consonant
+                                                              ? settings
+                                                                  .consonantTextColor
+                                                              : settings
+                                                                  .vowelTextColor,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
-                                            ],
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ),
-                          ),
-                        ],
+                                                  if (isSelected)
+                                                    Positioned(
+                                                      top: -4,
+                                                      right: -4,
+                                                      child: CircleAvatar(
+                                                        radius: 8,
+                                                        backgroundColor:
+                                                            GamePalette.accent,
+                                                        child: Text(
+                                                          "${selectIndex + 1}",
+                                                          style: const TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 9,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ],

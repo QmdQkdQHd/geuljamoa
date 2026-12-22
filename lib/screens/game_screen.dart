@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/tile.dart';
 import '../models/ai_difficulty.dart';
@@ -1109,7 +1110,6 @@ class _GameScreenState extends State<GameScreen> {
           builder: (context, constraints) {
             final isWideLandscape = constraints.maxWidth >= 700 &&
                 constraints.maxWidth > constraints.maxHeight;
-            final isPhonePortrait = constraints.maxWidth < 600;
             if (isWideLandscape) {
               return Row(
                 children: [
@@ -1133,9 +1133,25 @@ class _GameScreenState extends State<GameScreen> {
             return Column(
               children: [
                 scoreBoard,
-                Expanded(flex: isPhonePortrait ? 6 : 5, child: board),
-                statusMessage,
-                Expanded(flex: isPhonePortrait ? 3 : 4, child: hand),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, area) => Column(
+                      children: [
+                        Expanded(child: board),
+                        statusMessage,
+                        // 손패는 모두 보일 만큼 쓰되, 단어판 자리는 남겨 둡니다.
+                        SizedBox(
+                          height: min(
+                            HandWidget.heightFor(
+                                _myHand.length, area.maxWidth),
+                            area.maxHeight * 0.45,
+                          ),
+                          child: hand,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 actionButtons,
               ],
             );
