@@ -9,6 +9,35 @@ class HangulAssembler {
     '', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'
   ];
 
+  /// 게임 타일(기본 자모)만으로 나눈 모양
+  static const Map<String, String> _basicTiles = {
+    'ㄲ': 'ㄱㄱ', 'ㄸ': 'ㄷㄷ', 'ㅃ': 'ㅂㅂ', 'ㅆ': 'ㅅㅅ', 'ㅉ': 'ㅈㅈ',
+    'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ',
+    'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ',
+    'ㅐ': 'ㅏㅣ', 'ㅒ': 'ㅑㅣ', 'ㅔ': 'ㅓㅣ', 'ㅖ': 'ㅕㅣ', 'ㅘ': 'ㅗㅏ', 'ㅙ': 'ㅗㅏㅣ',
+    'ㅚ': 'ㅗㅣ', 'ㅝ': 'ㅜㅓ', 'ㅞ': 'ㅜㅓㅣ', 'ㅟ': 'ㅜㅣ', 'ㅢ': 'ㅡㅣ',
+  };
+
+  /// 단어를 타일 순서로 나눕니다. ("학교" -> "ㅎㅏㄱㄱㅛ")
+  static String toTiles(String word) {
+    final result = StringBuffer();
+    for (final code in word.codeUnits) {
+      final syllable = code - 0xAC00;
+      if (syllable < 0 || syllable > 11171) {
+        result.writeCharCode(code);
+        continue;
+      }
+      for (final jamo in [
+        initials[syllable ~/ 588],
+        medials[syllable % 588 ~/ 28],
+        finals[syllable % 28],
+      ]) {
+        result.write(_basicTiles[jamo] ?? jamo);
+      }
+    }
+    return result.toString();
+  }
+
   /// 💡 이중 자음/모음 자동 조합 ('ㄱ'+'ㄱ'->'ㄲ', 'ㅏ'+'ㅣ'->'ㅐ', 'ㅗ'+'ㅏ'->'ㅘ' 등)
   static List<String> combineJamos(List<String> jamos) {
     List<String> res = [];

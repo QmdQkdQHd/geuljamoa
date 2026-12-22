@@ -1,6 +1,6 @@
 import '../models/tile.dart';
 import '../utils/hangul_assembler.dart';
-import 'db_helper.dart';
+import 'word_index.dart';
 
 class BoardEngine {
   List<List<Tile>> boardGroups = [];
@@ -50,15 +50,15 @@ class BoardEngine {
 
   /// 💡 타일 목록을 한글 완성형 단어("도포")로 완성
   static String assembleWord(List<Tile> group) {
+    final word = WordIndex.wordFor(group);
+    if (word != null) return word;
     List<String> rawJamos = group.map((t) => t.letter).toList();
     return HangulAssembler.assemble(rawJamos);
   }
 
-  Future<String?> findInvalidWord() async {
+  String? findInvalidWord() {
     for (var group in boardGroups) {
-      final word = assembleWord(group);
-      if (word.length < 2) return word;
-      if (!await DbHelper.isWordValid(word)) return word;
+      if (WordIndex.wordFor(group) == null) return assembleWord(group);
     }
     return null;
   }

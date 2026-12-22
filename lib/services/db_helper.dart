@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/dictionary_entry.dart';
+import 'word_index.dart';
 
 class DbHelper {
   static Database? _database;
   static const int _targetDbVersion = 4;
-  static final Set<String> _wordSetCache = {};
 
   static Future<Database> get database async {
     if (_database != null && _database!.isOpen) return _database!;
@@ -22,22 +22,14 @@ class DbHelper {
     print("🔄 [DB_DEBUG] DbHelper.init() 시작...");
     try {
       final db = await database;
-      _wordSetCache.clear();
 
       List<Map<String, dynamic>> records =
           await db.query('words', columns: ['word']);
       print("📊 [DB_DEBUG] DB 'words' 테이블 레코드 수: ${records.length}개");
 
-      for (var row in records) {
-        String? w = row['word'] as String?;
-        if (w != null && w.trim().isNotEmpty) {
-          _wordSetCache.add(w.trim());
-        }
-      }
+      _loadWords(records);
 
-      print("✅ [DB_DEBUG] 메모리 캐시 로드 성공! 총 단어 수: ${_wordSetCache.length}개");
-
-      if (_wordSetCache.isEmpty) {
+      if (WordIndex.isEmpty) {
         print("⚠️ [DB_DEBUG] 단어가 0개입니다. DB 강제 재설치를 시도합니다.");
         await forceReinstall();
       }
@@ -46,6 +38,11 @@ class DbHelper {
       print(stacktrace);
       await forceReinstall();
     }
+  }
+
+  static void _loadWords(List<Map<String, dynamic>> records) {
+    WordIndex.load(
+        records.map((row) => (row['word'] as String?)?.trim() ?? ''));
   }
 
   /// 💡 에셋 파일 강제 재복사 로직
@@ -81,14 +78,8 @@ class DbHelper {
 
       List<Map<String, dynamic>> records =
           await _database!.query('words', columns: ['word']);
-      _wordSetCache.clear();
-      for (var row in records) {
-        String? w = row['word'] as String?;
-        if (w != null && w.trim().isNotEmpty) {
-          _wordSetCache.add(w.trim());
-        }
-      }
-      print("🎉 [DB_DEBUG] 강제 재설치 후 최종 로드 단어 수: ${_wordSetCache.length}개");
+      _loadWords(records);
+      print("🎉 [DB_DEBUG] 강제 재설치 후 단어 로드 완료: ${records.length}개");
     } catch (e) {
       print("❌ [DB_DEBUG] forceReinstall 실패: $e");
     }
@@ -139,27 +130,6 @@ class DbHelper {
     }
 
     return await openDatabase(path);
-  }
-
-  static Future<bool> isWordValid(String word) async {
-    String cleanWord = word.trim();
-    if (cleanWord.length < 2) return false;
-
-    if (_wordSetCache.isNotEmpty) {
-      return _wordSetCache.contains(cleanWord);
-    }
-
-    try {
-      final db = await database;
-      List<Map<String, dynamic>> maps = await db.query(
-        'words',
-        where: 'TRIM(word) = ?',
-        whereArgs: [cleanWord],
-      );
-      return maps.isNotEmpty;
-    } catch (e) {
-      return false;
-    }
   }
 
   static Future<List<DictionaryEntry>> searchDictionary(
