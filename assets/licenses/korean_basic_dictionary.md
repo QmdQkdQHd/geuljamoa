@@ -1,7 +1,7 @@
 # Korean Basic Dictionary Data Notice
 
 Source: National Institute of Korean Language, Korean Basic Dictionary
-https://krdict.korean.go.kr/kor/main
+https://krdict.korean.go.kr/
 
 Copyright policy: CC BY-SA 2.0 Korea
 https://creativecommons.org/licenses/by-sa/2.0/kr/
