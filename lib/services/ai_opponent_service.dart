@@ -47,8 +47,8 @@ class AiOpponentService {
   }) async {
     boardEngine.saveSnapshot();
 
-    // 쉬움 난이도: 30% 확률로 낼 수 있어도 그냥 타일 1개 뽑고 패스 (실수 연출)
-    if (difficulty == AiDifficulty.easy && Random().nextDouble() < 0.3) {
+    // 쉬움과 보통은 낼 수 있어도 가끔 타일 1개만 뽑고 패스 (실수 연출)
+    if (Random().nextDouble() < difficulty.passChance) {
       return _drawTileAndPass(deckManager);
     }
 
