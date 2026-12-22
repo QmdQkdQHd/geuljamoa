@@ -445,7 +445,7 @@ class _HowToPlayDialogState extends State<HowToPlayDialog> {
         children: [
           _buildToolTile("💡 힌트", "막힐 때 조합 가능한 단어를 추천받습니다.", GamePalette.hint),
           const SizedBox(height: 8),
-          _buildToolTile("🗑️ 패 버리기", "손패를 선택해 새 타일로 교체합니다. (게임당 최대 3회)",
+          _buildToolTile("🗑️ 패 버리기", "손패를 선택해 새 타일로 교체합니다. (게임당 최대 2회)",
               GamePalette.accent),
           const SizedBox(height: 8),
           _buildToolTile(
