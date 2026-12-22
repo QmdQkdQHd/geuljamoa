@@ -56,6 +56,7 @@ class _GameScreenState extends State<GameScreen> {
 
   String _statusMessage = "게임이 시작되었습니다. 당신의 턴입니다!";
   bool _isSubmitting = false;
+  int _gameNumber = 0;
 
   @override
   void initState() {
@@ -115,6 +116,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _startNewGame() {
+    _gameNumber++;
     _deckManager.resetAndShuffle();
     _boardEngine.setBoardGroups([]);
     _boardEngine.workingPool.clear();
@@ -496,6 +498,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _triggerAiTurns() async {
+    // 기다리는 동안 화면을 나가거나 새 게임을 시작하면 이 차례는 버립니다.
+    final gameNumber = _gameNumber;
+    bool isStale() => !mounted || gameNumber != _gameNumber;
+
     setState(() {
       _isPlayerTurn = false;
       _isAiThinking = true;
@@ -509,13 +515,14 @@ class _GameScreenState extends State<GameScreen> {
       });
 
       await Future.delayed(const Duration(milliseconds: 100));
+      if (isStale()) return;
 
       AiTurnResult result = await _aiOpponents[i].playTurn(
         deckManager: _deckManager,
         boardEngine: _boardEngine,
       );
 
-      if (!mounted) return;
+      if (isStale()) return;
 
       setState(() {
         _aiScores[i] += result.scoreGained;
@@ -525,6 +532,7 @@ class _GameScreenState extends State<GameScreen> {
       if (_checkGameOver()) return;
 
       await Future.delayed(const Duration(milliseconds: 50));
+      if (isStale()) return;
     }
 
     setState(() {
@@ -574,7 +582,7 @@ class _GameScreenState extends State<GameScreen> {
       }
 
       // 3. 단어 규칙 검증 (2글자 미만 / 사전에 없는 단어)
-      final invalidWord = await _boardEngine.findInvalidWord();
+      final invalidWord = _boardEngine.findInvalidWord();
 
       if (invalidWord != null) {
         final displayWord = invalidWord.isEmpty ? "선택한 단어" : "‘$invalidWord’";
@@ -705,6 +713,13 @@ class _GameScreenState extends State<GameScreen> {
     if (count > 3) {
       setState(() {
         _statusMessage = "⚠️ 패는 한 번에 최대 3개까지만 버릴 수 있습니다! (현재 $count개 선택됨)";
+      });
+      return;
+    }
+
+    if (_hasUnsubmittedTurnChanges) {
+      setState(() {
+        _statusMessage = "⚠️ 바닥을 바꾼 상태에서는 패를 버릴 수 없습니다. [원복]을 누른 뒤 버려 주세요.";
       });
       return;
     }

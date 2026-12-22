@@ -3,8 +3,8 @@ import '../models/tile.dart';
 import '../models/ai_difficulty.dart';
 import 'tile_deck_manager.dart';
 import 'board_engine.dart';
-import 'db_helper.dart';
 import 'score_calculator.dart';
+import 'word_index.dart';
 
 class AiTurnResult {
   final int scoreGained;
@@ -53,7 +53,7 @@ class AiOpponentService {
     }
 
     // 1단계: 난이도 규칙에 맞는 100% 정식 후보 수(Candidate Moves) 전수 수집
-    List<AiMoveCandidate> candidates = await _generateLegalCandidates(boardEngine);
+    List<AiMoveCandidate> candidates = _generateLegalCandidates(boardEngine);
 
     // 2단계: 후보 수가 없으면 타일 뽑기
     if (candidates.isEmpty) {
@@ -90,63 +90,42 @@ class AiOpponentService {
   }
 
   /// 💡 1단계: 100% 유효한 수(Move)만 수집하는 엔진
-  Future<List<AiMoveCandidate>> _generateLegalCandidates(BoardEngine boardEngine) async {
+  List<AiMoveCandidate> _generateLegalCandidates(BoardEngine boardEngine) {
     List<AiMoveCandidate> candidates = [];
 
     // A. Direct Move (손패로만 단어 생성 - 모든 난이도 허용)
-    await _searchDirectMoves(candidates);
+    _searchDirectMoves(candidates);
 
     // B. Unpack Move (바닥 쪼개기 - 보통, 어려움, 매우 어려움 허용)
     if (difficulty != AiDifficulty.easy) {
-      await _searchUnpackMoves(candidates, boardEngine);
+      _searchUnpackMoves(candidates, boardEngine);
     }
 
     return candidates;
   }
 
-  Future<void> _searchDirectMoves(List<AiMoveCandidate> candidates) async {
-    int maxLen = (difficulty == AiDifficulty.easy) ? 3 : 6;
-
-    for (int len = 2; len <= aiHand.length && len <= maxLen; len++) {
-      List<List<Tile>> perms = _getPermutations(aiHand, len);
-      for (var p in perms) {
-        String word = BoardEngine.assembleWord(p);
-        bool isValid = await DbHelper.isWordValid(word);
-        if (isValid) {
-          int score = ScoreCalculator.calculateWordScore(word);
-          candidates.add(AiMoveCandidate(
-            usedHandTiles: p,
-            newWordGroups: [p.map((t) => t.copyWith(isSelected: false)).toList()],
-            totalScore: score,
-          ));
-        }
-      }
+  void _searchDirectMoves(List<AiMoveCandidate> candidates) {
+    for (final match in WordIndex.find(aiHand)) {
+      candidates.add(AiMoveCandidate(
+        usedHandTiles: match.tiles,
+        newWordGroups: [match.tiles.map((t) => t.copyWith(isSelected: false)).toList()],
+        totalScore: ScoreCalculator.calculateWordScore(match.word),
+      ));
     }
   }
 
-  Future<void> _searchUnpackMoves(List<AiMoveCandidate> candidates, BoardEngine boardEngine) async {
+  void _searchUnpackMoves(List<AiMoveCandidate> candidates, BoardEngine boardEngine) {
     for (int i = 0; i < boardEngine.boardGroups.length; i++) {
       List<Tile> targetGroup = boardEngine.boardGroups[i];
 
-      // 손패에서 최소 1개 이상 사용하여 쪼개진 타일 전체를 소비하는 단어 검색
-      for (int handCount = 1; handCount <= aiHand.length && handCount <= 4; handCount++) {
-        List<List<Tile>> handPerms = _getPermutations(aiHand, handCount);
-
-        for (var hP in handPerms) {
-          List<Tile> combined = [...hP, ...targetGroup];
-          String word = BoardEngine.assembleWord(combined);
-
-          bool isValid = await DbHelper.isWordValid(word);
-          if (isValid) {
-            int score = ScoreCalculator.calculateWordScore(word) + 5; // 쪼개기 보너스 +5점
-            candidates.add(AiMoveCandidate(
-              usedHandTiles: hP,
-              unpackGroupIndex: i,
-              newWordGroups: [combined.map((t) => t.copyWith(isSelected: false)).toList()],
-              totalScore: score,
-            ));
-          }
-        }
+      // 손패 1~4개를 바닥 단어 앞에 붙여 만드는 단어 검색
+      for (final match in WordIndex.find(aiHand, ending: targetGroup, maxTiles: 4)) {
+        candidates.add(AiMoveCandidate(
+          usedHandTiles: match.tiles.sublist(0, match.tiles.length - targetGroup.length),
+          unpackGroupIndex: i,
+          newWordGroups: [match.tiles.map((t) => t.copyWith(isSelected: false)).toList()],
+          totalScore: ScoreCalculator.calculateWordScore(match.word) + 5, // 쪼개기 보너스 +5점
+        ));
       }
     }
   }
@@ -176,8 +155,11 @@ class AiOpponentService {
   }
 
   AiTurnResult _drawTileAndPass(TileDeckManager deckManager) {
-    Tile? drawnTile = deckManager.drawConsonant();
-    drawnTile ??= deckManager.drawVowel();
+    // 한쪽만 뽑으면 단어를 만들 수 없으므로 더 적은 쪽을 뽑습니다.
+    int vowels = aiHand.where((t) => t.type == TileType.vowel).length;
+    Tile? drawnTile = vowels * 2 < aiHand.length
+        ? deckManager.drawVowel() ?? deckManager.drawConsonant()
+        : deckManager.drawConsonant() ?? deckManager.drawVowel();
 
     if (drawnTile != null) {
       aiHand.add(drawnTile);
@@ -185,22 +167,5 @@ class AiOpponentService {
     } else {
       return AiTurnResult(scoreGained: 0, message: "AI가 턴을 패스했습니다.");
     }
-  }
-
-  List<List<Tile>> _getPermutations(List<Tile> list, int length) {
-    List<List<Tile>> result = [];
-    void permute(List<Tile> current, List<Tile> remaining) {
-      if (current.length == length) {
-        result.add(List.from(current));
-        return;
-      }
-      for (int i = 0; i < remaining.length; i++) {
-        List<Tile> nextCurrent = List.from(current)..add(remaining[i]);
-        List<Tile> nextRemaining = List.from(remaining)..removeAt(i);
-        permute(nextCurrent, nextRemaining);
-      }
-    }
-    permute([], list);
-    return result;
   }
 }

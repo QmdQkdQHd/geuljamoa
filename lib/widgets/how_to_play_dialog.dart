@@ -275,7 +275,7 @@ class _HowToPlayDialogState extends State<HowToPlayDialog> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Text(
-              "💡 기본 타일을 2개 이어 붙이면 쌍자음과 이중모음이 완성됩니다!",
+              "💡 기본 타일을 이어 붙이면 쌍자음, 이중모음, 겹받침이 완성됩니다!\n예) 닭장 = ㄷ ㅏ ㄹ ㄱ ㅈ ㅏ ㅇ",
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
